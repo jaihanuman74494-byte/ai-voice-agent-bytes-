@@ -1,0 +1,6 @@
+{
+  "name": "VoiceAgent Studio",
+  "description": "Complete Kotlin Jetpack Compose Android VoiceAgent codebase, Gemini LLM planner, and interactive phone simulator.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
