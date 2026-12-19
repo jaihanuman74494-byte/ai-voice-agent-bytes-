@@ -905,3 +905,91 @@ export function useByteVoice({
     clearError,
   };
 }
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+interface SpeechQueueOptions {
+  autoReplyEnabled: boolean;
+  onStartSpeaking?: () => void;
+  onStopSpeaking?: () => void;
+  /** Optional ducking hooks connected to src/utils/lofiAudio.ts */
+  duckLofi?: (duck: boolean) => void;
+}
+
+export function useProactiveSpeechQueue({
+  autoReplyEnabled,
+  onStartSpeaking,
+  onStopSpeaking,
+  duckLofi,
+}: SpeechQueueOptions) {
+  const queueRef = useRef<string[]>([]);
+  const isSpeakingRef = useRef(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const processNext = useCallback(() => {
+    if (isSpeakingRef.current) return;
+    if (queueRef.current.length === 0) return;
+
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      queueRef.current = [];
+      return;
+    }
+
+    const nextText = queueRef.current.shift();
+    if (!nextText) return;
+
+    isSpeakingRef.current = true;
+    setIsSpeaking(true);
+    duckLofi?.(true);
+    onStartSpeaking?.();
+
+    const utterance = new SpeechSynthesisUtterance(nextText);
+    utterance.rate = 1.02;
+    utterance.pitch = 1.0;
+
+    const finalize = () => {
+      isSpeakingRef.current = false;
+      setIsSpeaking(false);
+      duckLofi?.(false);
+      onStopSpeaking?.();
+      // Small breath before speaking the next queued notice
+      setTimeout(() => processNext(), 250);
+    };
+
+    utterance.onend = finalize;
+    utterance.onerror = finalize;
+
+    window.speechSynthesis.speak(utterance);
+  }, [duckLofi, onStartSpeaking, onStopSpeaking]);
+
+  const enqueueSpeech = useCallback(
+    (text: string) => {
+      if (!autoReplyEnabled || !text.trim()) return;
+      queueRef.current.push(text.trim());
+      processNext();
+    },
+    [autoReplyEnabled, processNext]
+  );
+
+  const clearSpeechQueue = useCallback(() => {
+    queueRef.current = [];
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    isSpeakingRef.current = false;
+    setIsSpeaking(false);
+    duckLofi?.(false);
+    onStopSpeaking?.();
+  }, [duckLofi, onStopSpeaking]);
+
+  useEffect(() => {
+    return () => {
+      clearSpeechQueue();
+    };
+  }, [clearSpeechQueue]);
+
+  return {
+    isSpeaking,
+    enqueueSpeech,
+    clearSpeechQueue,
+  };
+}
