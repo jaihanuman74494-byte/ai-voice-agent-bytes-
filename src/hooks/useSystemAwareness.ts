@@ -615,3 +615,210 @@ export function useSystemAwareness(
     sendNotice,
   };
 }
+import React from 'react';
+import {
+  Activity,
+  Battery,
+  Bell,
+  Cpu,
+  FolderCheck,
+  HardDrive,
+  Radio,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+  CheckCircle2,
+  AlertTriangle,
+} from 'lucide-react';
+import { SystemEventPayload, SystemTelemetry } from '../types/systemAwareness';
+
+interface SystemAwarenessHUDProps {
+  telemetry: SystemTelemetry;
+  events: SystemEventPayload[];
+  autoReplyEnabled: boolean;
+  onToggleAutoReply: () => void;
+  onSendTestNotice: () => void;
+  onEventAction?: (event: SystemEventPayload, actionLabel: string) => void;
+}
+
+export const SystemAwarenessHUD: React.FC<SystemAwarenessHUDProps> = ({
+  telemetry,
+  events,
+  autoReplyEnabled,
+  onToggleAutoReply,
+  onSendTestNotice,
+  onEventAction,
+}) => {
+  const getSourceIcon = (event: SystemEventPayload) => {
+    switch (event.type) {
+      case 'desktop_file_event':
+        return <FolderCheck className="w-3.5 h-3.5 text-cyan-400" />;
+      case 'task_complete':
+        return <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />;
+      case 'resource_alert':
+      case 'battery_low':
+        return <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />;
+      default:
+        return <Bell className="w-3.5 h-3.5 text-fuchsia-400" />;
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-cyan-500/30 bg-[#0b0d17]/90 backdrop-blur-md p-4 shadow-[0_0_24px_rgba(0,240,255,0.08)]">
+      {/* Header + Auto-Reply Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-cyan-500/20">
+        <div className="flex items-center gap-2">
+          <Activity className="w-4 h-4 text-cyan-400 animate-pulse" />
+          <h3 className="text-xs font-mono font-bold tracking-wider uppercase text-cyan-300">
+            System Awareness HUD
+          </h3>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleAutoReply}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border transition ${
+              autoReplyEnabled
+                ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                : 'border-slate-600 bg-slate-800/60 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {autoReplyEnabled ? (
+              <>
+                <Volume2 className="w-3 h-3 text-cyan-300" />
+                Auto-Reply: ON
+              </>
+            ) : (
+              <>
+                <VolumeX className="w-3 h-3 text-slate-400" />
+                Auto-Reply: Quiet
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onSendTestNotice}
+            className="px-2.5 py-1 rounded-full text-[11px] font-mono border border-fuchsia-500/50 bg-fuchsia-500/15 text-fuchsia-200 hover:bg-fuchsia-500/25 transition"
+          >
+            Send Test Notice
+          </button>
+        </div>
+      </div>
+
+      {/* Live Telemetry Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 py-3">
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/60">
+          <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+          <span className="text-[11px] font-mono text-slate-300">
+            CPU {Math.round(telemetry.cpuPercent)}%
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/60">
+          <HardDrive className="w-3.5 h-3.5 text-purple-400" />
+          <span className="text-[11px] font-mono text-slate-300">
+            RAM {Math.round(telemetry.ramPercent)}%
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/60">
+          <Battery
+            className={`w-3.5 h-3.5 ${
+              telemetry.batteryPercent !== null && telemetry.batteryPercent < 20
+                ? 'text-amber-400'
+                : 'text-emerald-400'
+            }`}
+          />
+          <span className="text-[11px] font-mono text-slate-300">
+            {telemetry.batteryPercent !== null
+              ? `${Math.round(telemetry.batteryPercent)}%${telemetry.isCharging ? ' ⚡' : ''}`
+              : 'AC'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/60">
+          {telemetry.isOnline ? (
+            <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+          ) : (
+            <WifiOff className="w-3.5 h-3.5 text-rose-400" />
+          )}
+          <span className="text-[11px] font-mono text-slate-300">
+            {telemetry.isOnline ? 'ONLINE' : 'OFFLINE'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-cyan-500/30 col-span-2 sm:col-span-1">
+          <Radio
+            className={`w-3.5 h-3.5 ${
+              telemetry.watcherStatus === 'LIVE'
+                ? 'text-emerald-400 animate-pulse'
+                : 'text-amber-400'
+            }`}
+          />
+          <span className="text-[11px] font-mono text-cyan-200">
+            {telemetry.watcherStatus}
+          </span>
+        </div>
+      </div>
+
+      {/* Incoming Notices & Activity Stream */}
+      <div className="mt-1">
+        <div className="text-[10px] font-mono uppercase tracking-widest text-slate-400 mb-2">
+          Incoming Notices & Activity Stream
+        </div>
+        <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+          {events.length === 0 ? (
+            <div className="text-xs font-mono text-slate-500 py-4 text-center border border-dashed border-slate-700/60 rounded-lg">
+              Watching PC events… Click &ldquo;Send Test Notice&rdquo; to verify voice alerts.
+            </div>
+          ) : (
+            events.map((event) => (
+              <div
+                key={event.id}
+                className="flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-900/70 border border-slate-800 hover:border-cyan-500/30 transition"
+              >
+                <div className="flex items-start gap-2 min-w-0">
+                  <div className="mt-0.5 shrink-0">{getSourceIcon(event)}</div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-100 truncate">
+                        {event.title}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                        {new Date(event.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      {event.message}
+                    </p>
+                  </div>
+                </div>
+
+                {onEventAction && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onEventAction(
+                        event,
+                        event.type === 'desktop_file_event' ? 'Open Folder' : 'Dismiss'
+                      )
+                    }
+                    className="shrink-0 text-[10px] font-mono px-2 py-0.5 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/15 transition"
+                  >
+                    {event.type === 'desktop_file_event' ? 'Open' : 'OK'}
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
